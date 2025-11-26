@@ -17,7 +17,6 @@ public class EnemyMovement : MonoBehaviour
     private SpriteRenderer spriteRenderer;
 
     private float distanceToPlayer;
-    private bool isAttacking = false;
 
     void Start()
     {
@@ -71,8 +70,6 @@ public class EnemyMovement : MonoBehaviour
 
     void ChasePlayer()
     {
-        isAttacking = false;
-
         // Set running animation
         if (animator != null)
         {
@@ -133,5 +130,25 @@ public class EnemyMovement : MonoBehaviour
         // Attack range
         Gizmos.color = Color.red;
         Gizmos.DrawWireSphere(transform.position, attackRange);
+    }
+
+    void OnEnable() => PlayerAttack.OnPlayerAttack += HandlePlayerAttack;
+    void OnDisable() => PlayerAttack.OnPlayerAttack -= HandlePlayerAttack;
+
+    private void HandlePlayerAttack(Vector2 pos, float range)
+    {
+        float dist = Vector2.Distance(transform.position, pos);
+        if (dist <= range)
+        {
+            // Example reaction: play hurt animation or set isAttacking to true briefly
+            if (animator != null) animator.SetTrigger("Hit");
+            StartCoroutine(TemporaryReaction());
+        }
+    }
+
+    private IEnumerator TemporaryReaction()
+    {
+        // Just a placeholder, implement reaction logic here
+        yield return new WaitForSeconds(0.2f);
     }
 }

@@ -25,6 +25,8 @@ public class PlayerAttack : MonoBehaviour
     private Animator animator;
     private SpriteRenderer spriteRenderer;
 
+    public static event System.Action<Vector2, float> OnPlayerAttack;
+
     void Start()
     {
         animator = GetComponent<Animator>();
