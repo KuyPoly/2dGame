@@ -74,8 +74,12 @@ public class PlayerHealth : MonoBehaviour
     void GameOver()
     {
         Debug.Log("Game Over!");
-        // You can add game over UI or restart logic here
-        // Example: SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+        
+        // Notify GameManager
+        if (GameManager.Instance != null)
+        {
+            GameManager.Instance.GameOver();
+        }
     }
 
     void UpdateHealthUI()

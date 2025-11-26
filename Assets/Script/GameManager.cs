@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using TMPro;
 
 public class GameManager : MonoBehaviour
@@ -11,13 +12,20 @@ public class GameManager : MonoBehaviour
     public int totalItems = 0;
     public int collectedItems = 0;
 
-    [Header("UI")]
+    [Header("UI Panels")]
+    public GameObject startMenuPanel;
+    public GameObject gameUIPanel;
+    public GameObject winPanel;
+    public GameObject gameOverPanel;
+
+    [Header("UI Text")]
+    public TextMeshProUGUI itemsText;
     public TextMeshProUGUI winText;
+    public TextMeshProUGUI gameOverText;
 
     [Header("Win Settings")]
     public bool gameWon = false;
-    [Tooltip("Time.timeScale value to set when the player wins. Set to 0 to pause.")]
-    public float pauseOnWin = 0f;
+    public bool gameStarted = false;
     public string winMessage = "You Win!";
 
     void Awake()
@@ -28,77 +36,174 @@ public class GameManager : MonoBehaviour
             return;
         }
         Instance = this;
-        DontDestroyOnLoad(gameObject);
     }
 
     void Start()
     {
-        UpdateTotalItems();
-        if (winText != null)
-            winText.gameObject.SetActive(false);
+        // Force all panels off first
+        if (startMenuPanel != null) startMenuPanel.SetActive(false);
+        if (gameUIPanel != null) gameUIPanel.SetActive(false);
+        if (winPanel != null) winPanel.SetActive(false);
+        if (gameOverPanel != null) gameOverPanel.SetActive(false);
+        
+        // Then show start menu
+        ShowStartMenu();
     }
 
-    // Count all collectibles present in the scene (sums each collectible's value)
-    public void UpdateTotalItems()
+    void ShowStartMenu()
     {
-        var collectibles = FindObjectsOfType<Collectible>();
-        totalItems = 0;
-        foreach (var c in collectibles)
-        {
-            if (c != null) totalItems += Mathf.Max(1, c.value);
-        }
-        collectedItems = 0;
-        Debug.Log($"GameManager: total collectibles = {totalItems}");
+        gameStarted = false;
+        Time.timeScale = 1f; // Don't pause - buttons need normal time to work
+        
+        if (startMenuPanel != null) startMenuPanel.SetActive(true);
+        if (gameUIPanel != null) gameUIPanel.SetActive(false);
+        if (winPanel != null) winPanel.SetActive(false);
+        if (gameOverPanel != null) gameOverPanel.SetActive(false);
+        
+        // Disable player controls manually
+        DisablePlayer();
+        
+        Debug.Log("Start Menu Shown");
     }
 
-    // Call this when an item is collected
+    public void StartGame()
+    {
+        gameStarted = true;
+        Time.timeScale = 1f; // Resume game
+        
+        if (startMenuPanel != null) startMenuPanel.SetActive(false);
+        if (gameUIPanel != null) gameUIPanel.SetActive(true);
+        if (winPanel != null) winPanel.SetActive(false);
+        if (gameOverPanel != null) gameOverPanel.SetActive(false);
+        
+        Debug.Log("Game Started!");
+        
+        // Enable player controls
+        EnablePlayer();
+        
+        // Count total items in scene
+        UpdateTotalItems();
+        collectedItems = 0;
+        UpdateItemsUI();
+    }
+
+    void UpdateTotalItems()
+    {
+        // Count items with "Item" tag
+        GameObject[] items = GameObject.FindGameObjectsWithTag("Item");
+        totalItems = items.Length;
+        
+        Debug.Log($"Total items in scene: {totalItems}");
+    }
+
     public void ItemCollected(int amount = 1)
     {
+        if (!gameStarted || gameWon) return;
+        
         collectedItems += amount;
-        Debug.Log($"GameManager: collected {collectedItems}/{totalItems}");
-        if (!gameWon && totalItems > 0 && collectedItems >= totalItems)
+        UpdateItemsUI();
+        
+        Debug.Log($"Collected: {collectedItems}/{totalItems}");
+        
+        // Don't auto-win - player needs to reach altar
+        if (collectedItems >= totalItems && totalItems > 0)
         {
-            WinGame();
+            Debug.Log("All items collected! Find the altar to complete the game!");
         }
     }
 
-    void WinGame()
+    void UpdateItemsUI()
+    {
+        if (itemsText != null)
+        {
+            itemsText.text = "Items: " + collectedItems + "/" + totalItems;
+        }
+    }
+
+    public void WinGame()
     {
         gameWon = true;
+        Time.timeScale = 0f; // Pause game
+        
         Debug.Log(winMessage);
+        
+        if (winPanel != null)
+        {
+            winPanel.SetActive(true);
+        }
+        
         if (winText != null)
         {
             winText.text = winMessage;
-            winText.gameObject.SetActive(true);
         }
+        
+        // Disable player controls
+        DisablePlayer();
+    }
 
-        // Pause or change timescale
-        Time.timeScale = pauseOnWin;
+    public void GameOver()
+    {
+        Time.timeScale = 0f;
+        
+        if (gameOverPanel != null)
+        {
+            gameOverPanel.SetActive(true);
+        }
+        
+        if (gameOverText != null)
+        {
+            gameOverText.text = "Game Over!";
+        }
+        
+        DisablePlayer();
+    }
 
-        // Try to disable player control scripts (keeps PlayerHealth active)
+    void DisablePlayer()
+    {
         var player = GameObject.FindGameObjectWithTag("Player");
         if (player != null)
         {
             var rb = player.GetComponent<Rigidbody2D>();
             if (rb != null) rb.velocity = Vector2.zero;
-
-            var behaviours = player.GetComponents<MonoBehaviour>();
-            foreach (var b in behaviours)
+            
+            // Disable movement and attack scripts
+            var scripts = player.GetComponents<MonoBehaviour>();
+            foreach (var script in scripts)
             {
-                if (b == null) continue;
-                if (b.GetType() == typeof(PlayerHealth)) continue;
-                b.enabled = false;
+                if (script != null && script.GetType().Name != "PlayerHealth")
+                {
+                    script.enabled = false;
+                }
             }
         }
     }
 
-    // Optional: reset win state and recount collectibles
-    public void ResetWin()
+    void EnablePlayer()
     {
-        gameWon = false;
+        var player = GameObject.FindGameObjectWithTag("Player");
+        if (player != null)
+        {
+            // Enable all scripts
+            var scripts = player.GetComponents<MonoBehaviour>();
+            foreach (var script in scripts)
+            {
+                if (script != null)
+                {
+                    script.enabled = true;
+                }
+            }
+        }
+    }
+
+    public void RestartGame()
+    {
         Time.timeScale = 1f;
-        if (winText != null)
-            winText.gameObject.SetActive(false);
-        UpdateTotalItems();
+        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+    }
+
+    public void QuitGame()
+    {
+        Debug.Log("Quitting game...");
+        Application.Quit();
     }
 }
